@@ -379,59 +379,36 @@ async function loadTable() {
   } catch (e) { toast(e.message, false); }
 }
 
-/* ================= Admin: Employees ================= */
+/* ================= Admin: Employees (read-only, from Common Employees sheet) ================= */
 async function renderEmployees() {
   loading();
   try {
     const r = await api('listEmployees', {});
     if (!r.ok) return toast(r.message || 'Failed', false);
     document.getElementById('page').innerHTML = `
-      <button class="btn btn-primary" style="width:auto;margin-bottom:16px" id="addEmp">+ Add Employee</button>
+      <p class="muted" style="margin-bottom:16px">${r.rows.length} active employees · managed in the Common Employees Details sheet</p>
       <div class="tbl-wrap">
         <table class="tbl">
-          <thead><tr><th>ID</th><th>Name</th><th>Department</th><th></th></tr></thead>
+          <thead><tr><th>ID</th><th>Name</th><th>Department</th></tr></thead>
           <tbody>${r.rows.length ? r.rows.map(e => `
-            <tr><td><b>${esc(e.EmployeeID)}</b></td><td>${esc(e.Name)}</td><td>${esc(e.Department)}</td>
-            <td><button class="btn btn-ghost editEmp"
-              data-id="${esc(e.EmployeeID)}" data-name="${esc(e.Name)}" data-dept="${esc(e.Department)}">Edit</button></td></tr>`).join('')
-            : '<tr><td colspan="4" class="empty">No employees yet.</td></tr>'}</tbody>
+            <tr><td><b>${esc(e.EmployeeID)}</b></td><td>${esc(e.Name)}</td><td>${esc(e.Department) || '<span class="muted">—</span>'}</td></tr>`).join('')
+            : '<tr><td colspan="3" class="empty">No employees found.</td></tr>'}</tbody>
         </table>
       </div>`;
-    document.getElementById('addEmp').onclick = () => employeeModal();
-    document.querySelectorAll('.editEmp').forEach(b =>
-      b.onclick = () => employeeModal({ EmployeeID: b.dataset.id, Name: b.dataset.name, Department: b.dataset.dept }));
   } catch (e) { toast(e.message, false); }
-}
-function employeeModal(emp) {
-  const editing = !!emp;
-  openModal(`${editing ? 'Edit' : 'Add'} Employee`, `
-    <div class="field" style="margin-bottom:12px"><label>Employee ID</label>
-      <input id="m-id" class="input" value="${esc(emp ? emp.EmployeeID : '')}" ${editing ? 'readonly' : ''} placeholder="EMP003"></div>
-    <div class="field" style="margin-bottom:12px"><label>Name</label>
-      <input id="m-name" class="input" value="${esc(emp ? emp.Name : '')}"></div>
-    <div class="field"><label>Department</label>
-      <select id="m-dept" class="input">${options('Department')}</select></div>`,
-    async (close) => {
-      const rec = { EmployeeID: val('m-id').trim(), Name: val('m-name').trim(), Department: val('m-dept'), Active: true };
-      if (!rec.EmployeeID || !rec.Name) return toast('ID and Name required', false);
-      const r = await api('saveEmployee', { record: JSON.stringify(rec) });
-      if (r.ok) { toast('Saved'); close(); renderEmployees(); } else toast(r.message || 'Failed', false);
-    });
-  if (emp) document.getElementById('m-dept').value = emp.Department || '';
 }
 
 /* ================= Admin: Settings (config) ================= */
 function renderSettings() {
   const rows = [];
-  Object.keys(state.config).forEach(type =>
-    state.config[type].forEach(o => rows.push({ type, value: o.value })));
+  (state.config.PassType || []).forEach(o => rows.push({ type: 'PassType', value: o.value }));
   document.getElementById('page').innerHTML = `
     <div class="card" style="max-width:560px">
-      <p class="card-title">Dropdown options (Pass Types & Departments)</p>
-      <p class="muted" style="margin-top:-8px;margin-bottom:14px">Add or remove options used across the app. Saved back to the Config sheet.</p>
+      <p class="card-title">Pass Types</p>
+      <p class="muted" style="margin-top:-8px;margin-bottom:14px">Add or remove pass types. Departments come from the Common Employees Details sheet.</p>
       <div id="cfgList">${rows.map((r, i) => cfgRow(r, i)).join('')}</div>
       <div class="filter-row" style="margin-top:14px">
-        <select id="newType" class="input" style="max-width:150px"><option>PassType</option><option>Department</option></select>
+        <input id="newType" type="hidden" value="PassType">
         <input id="newVal" class="input" placeholder="New value" style="max-width:200px">
         <button class="btn btn-ghost" id="addCfg">+ Add</button>
       </div>
